@@ -7,7 +7,11 @@ const {
 } = require("../validators/cart.validator");
 const checkExist = require("../utils/checkExist");
 const checkUnique = require("../utils/checkUnique");
+const { requireAdmin } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Admin only
+router.use(requireAdmin());
 
 // GET_ALL:
 router.get("/", cartController.getAll);

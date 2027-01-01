@@ -12,9 +12,9 @@ const formatAmount = (amount) =>
 module.exports = ({ user, order }) => {
   const deliveryBlock =
     order.deliveryMethod === "HOME_DELIVERY"
-      ? `<p><strong>Mode de livraison :</strong> Livraison à domicile</p>
+      ? `<p><strong>Mode de livraison :</strong> Livraison organisée par nos soins</p>
          <p><strong>Adresse :</strong> ${order.shippingAddress.street}, ${order.shippingAddress.city}${order.shippingAddress.zipCode ? ` (${order.shippingAddress.zipCode})` : ""}</p>`
-      : `<p><strong>Mode de livraison :</strong> Point de retrait</p>
+      : `<p><strong>Mode de livraison :</strong> Livraison organisée par vos soins</p>
          <p><strong>Point de retrait :</strong> ${order.pickupPoint.name} — ${order.pickupPoint.address}, ${order.pickupPoint.city}</p>`;
 
   return `

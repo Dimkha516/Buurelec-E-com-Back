@@ -3,6 +3,7 @@ const PAYMENT_METHOD_LABELS = {
   ORANGE_MONEY: "Orange Money",
   BANK_CARD: "Carte bancaire",
   CASH: "Espèces",
+  YAS: "Yas",
 };
 
 const PAYMENT_TIMING_LABELS = {
@@ -21,6 +22,13 @@ const formatDate = (date) =>
 const formatAmount = (amount) =>
   Number(amount).toLocaleString("fr-FR") + " XOF";
 
+// Platform deliveries are priced by an admin after the order is placed.
+const shippingLabel = (order) => {
+  if (order.deliveryPriceStatus === "TO_DEFINE") return "À définir";
+  if (order.deliveryMethod === "PICKUP_POINT") return "Organisée par vos soins";
+  return formatAmount(order.shippingCost);
+};
+
 module.exports = ({ user, order }) => {
   const itemsRows = order.items
     .map(
@@ -37,10 +45,12 @@ module.exports = ({ user, order }) => {
   const deliveryBlock =
     order.deliveryMethod === "HOME_DELIVERY"
       ? `
-        <p><strong>Mode de livraison :</strong> Livraison à domicile</p>
+        <p><strong>Mode de livraison :</strong> Livraison organisée par nos soins</p>
+        ${order.deliveryPriceStatus === "TO_DEFINE" ? "<p>Nous vous contacterons pour convenir du prix de la livraison avant de valider votre commande.</p>" : ""}
         <p><strong>Adresse :</strong> ${order.shippingAddress.street}, ${order.shippingAddress.city}${order.shippingAddress.zipCode ? ` (${order.shippingAddress.zipCode})` : ""}</p>`
       : `
-        <p><strong>Mode de livraison :</strong> Point de retrait</p>
+        <p><strong>Mode de livraison :</strong> Livraison organisée par vos soins</p>
+        <p>Vous choisissez votre livreur et convenez du prix avec lui. Il récupère la commande au point de retrait.</p>
         <p><strong>Point de retrait :</strong> ${order.pickupPoint.name} — ${order.pickupPoint.address}, ${order.pickupPoint.city}</p>`;
 
   return `
@@ -64,8 +74,8 @@ module.exports = ({ user, order }) => {
 
       <table style="width:100%;margin-top:16px;">
         <tr><td>Sous-total</td><td style="text-align:right;">${formatAmount(order.subtotal)}</td></tr>
-        <tr><td>Livraison</td><td style="text-align:right;">${formatAmount(order.shippingCost)}</td></tr>
-        <tr style="font-weight:bold;font-size:16px;"><td>Total</td><td style="text-align:right;">${formatAmount(order.totalAmount)}</td></tr>
+        <tr><td>Livraison</td><td style="text-align:right;">${shippingLabel(order)}</td></tr>
+        <tr style="font-weight:bold;font-size:16px;"><td>${order.deliveryPriceStatus === "TO_DEFINE" ? "Total hors livraison" : "Total"}</td><td style="text-align:right;">${formatAmount(order.totalAmount)}</td></tr>
       </table>
 
       <h3 style="margin-top:24px;">Livraison</h3>

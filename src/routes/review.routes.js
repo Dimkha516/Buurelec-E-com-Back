@@ -6,7 +6,16 @@ const {
   updateReviewSchema,
 } = require("../validators/review.validator");
 const checkExistMultiple = require("../utils/checkExistMultiple");
+const {
+  authenticate,
+  requireAdmin,
+  setOwner,
+  stripFields,
+} = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Public reads, logged-in users can post as themselves, the rest is admin-only
+router.use(requireAdmin({ except: ["GET", "HEAD", "POST"] }));
 
 // GET_ALL:
 router.get("/", reviewController.getAll);
@@ -14,7 +23,10 @@ router.get("/", reviewController.getAll);
 // POST:
 router.post(
   "/",
+  authenticate,
   validateMiddleware(createReviewSchema),
+  setOwner,
+  stripFields("isVisible"),
   checkExistMultiple([
     { model: "product", field: "productId" },
     { model: "user", field: "userId" },

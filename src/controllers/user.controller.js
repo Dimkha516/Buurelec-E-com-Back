@@ -4,7 +4,7 @@ const asyncHandler = require("../utils/asyncHandler");
 const { success, error } = require("../utils/apiResponse");
 const { publicProduct, publicProductWithImages } = require("../utils/publicViews");
 
-const base = crudController("user");
+const base = crudController("user", { omit: { passwordHash: true } });
 
 const sanitize = (user) => {
   if (!user) return user;

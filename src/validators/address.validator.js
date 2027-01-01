@@ -5,7 +5,7 @@ const baseSchema = {
     "string.guid": "User ID must be a valid UUID",
     "any.required": "User ID is required",
   }),
-  label: Joi.string().max(100).messages({
+  label: Joi.string().max(100).allow(null, "").messages({
     "string.max": "Label must not exceed 100 characters",
   }),
   firstName: Joi.string().min(2).required().messages({

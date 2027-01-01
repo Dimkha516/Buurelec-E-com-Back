@@ -2,7 +2,10 @@ const express = require("express");
 const orderController = require("../controllers/order.controller");
 const validateMiddleware = require("../middlewares/validate.middleware");
 const { authenticate } = require("../middlewares/auth.middleware");
-const { checkoutSchema } = require("../validators/order.validator");
+const {
+  checkoutSchema,
+  myDeliveryPriceDecisionSchema,
+} = require("../validators/order.validator");
 
 const router = express.Router();
 
@@ -23,5 +26,12 @@ router.get("/:id", orderController.getMyOrder);
 
 // CANCEL_MY_ORDER:
 router.post("/:id/cancel", orderController.cancelOrder);
+
+// ACCEPT_OR_REFUSE_DELIVERY_PRICE:
+router.post(
+  "/:id/delivery-price",
+  validateMiddleware(myDeliveryPriceDecisionSchema),
+  orderController.answerMyDeliveryPrice,
+);
 
 module.exports = router;

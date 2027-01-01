@@ -1,5 +1,8 @@
 const Joi = require("joi");
 
+// Keep in sync with the PaymentMethod enum in prisma/schema.prisma
+const PAYMENT_METHODS = ["WAVE", "ORANGE_MONEY", "BANK_CARD", "CASH", "YAS"];
+
 // GPS coordinates captured on the client via the browser Geolocation API,
 // used when the customer chooses "use my current location".
 const coordinatesSchema = Joi.object({
@@ -46,7 +49,7 @@ const checkoutSchema = Joi.object({
       "any.unknown": "Pickup point is only allowed for pickup delivery",
     }),
   paymentMethod: Joi.string()
-    .valid("WAVE", "ORANGE_MONEY", "BANK_CARD", "CASH")
+    .valid(...PAYMENT_METHODS)
     .required()
     .messages({ "any.required": "Payment method is required" }),
   paymentTiming: Joi.string()
@@ -119,7 +122,7 @@ const baseSchema = {
     "string.guid": "Billing address ID must be a valid UUID",
   }),
   paymentMethod: Joi.string()
-    .valid("WAVE", "ORANGE_MONEY", "BANK_CARD", "CASH")
+    .valid(...PAYMENT_METHODS)
     .allow(null),
   paymentTiming: Joi.string()
     .valid("PREPAID", "ON_DELIVERY")
@@ -210,7 +213,7 @@ const guestCheckoutSchema = Joi.object({
       "any.unknown": "Pickup point is only allowed for pickup delivery",
     }),
   paymentMethod: Joi.string()
-    .valid("WAVE", "ORANGE_MONEY", "BANK_CARD", "CASH")
+    .valid(...PAYMENT_METHODS)
     .required(),
   paymentTiming: Joi.string().valid("PREPAID", "ON_DELIVERY").required(),
   deliveryDate: Joi.date()
@@ -245,10 +248,35 @@ const guestCheckoutSchema = Joi.object({
 // Body of the public reverse-geocode endpoint: just GPS coordinates.
 const reverseGeocodeSchema = coordinatesSchema.required();
 
+// Delivery price set by an admin, in whole FCFA (0 = offered).
+const deliveryPriceSchema = Joi.object({
+  price: Joi.number().integer().min(0).max(10000000).required().messages({
+    "any.required": "Le prix de livraison est requis",
+    "number.base": "Le prix de livraison doit être un nombre",
+    "number.integer": "Le prix de livraison doit être un nombre entier",
+    "number.min": "Le prix de livraison ne peut pas être négatif",
+    "number.max": "Le prix de livraison est trop élevé",
+  }),
+});
+
+const decisionField = Joi.string().valid("accept", "refuse").required();
+
+// Customer's answer from the signed email link (the price is in the token).
+const deliveryPriceDecisionSchema = Joi.object({ decision: decisionField });
+
+// Customer's answer from their account: also send the price that was displayed.
+const myDeliveryPriceDecisionSchema = Joi.object({
+  decision: decisionField,
+  price: Joi.number().min(0).required(),
+});
+
 module.exports = {
   createOrderSchema,
   updateOrderSchema,
   checkoutSchema,
   guestCheckoutSchema,
   reverseGeocodeSchema,
+  deliveryPriceSchema,
+  deliveryPriceDecisionSchema,
+  myDeliveryPriceDecisionSchema,
 };

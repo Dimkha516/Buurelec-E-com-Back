@@ -5,7 +5,11 @@ const {
   createContactMessageSchema,
   updateContactMessageSchema,
 } = require("../validators/contactMessage.validator");
+const { requireAdmin, stripFields } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Anyone can send a message; reading and managing them is admin-only
+router.use(requireAdmin({ except: ["POST"] }));
 
 // GET_ALL:
 router.get("/", contactMessageController.getAll);
@@ -14,6 +18,7 @@ router.get("/", contactMessageController.getAll);
 router.post(
   "/",
   validateMiddleware(createContactMessageSchema),
+  stripFields("userId", "status"),
   contactMessageController.create,
 );
 

@@ -6,7 +6,11 @@ const {
   updateAddressSchema,
 } = require("../validators/address.validator");
 const checkExist = require("../utils/checkExist");
+const { authenticate, requireAdmin, setOwner } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Customers can only create their own addresses; the rest is admin-only
+router.use(requireAdmin({ except: ["POST"] }));
 
 // GET_ALL:
 router.get("/", addressController.getAll);
@@ -14,7 +18,9 @@ router.get("/", addressController.getAll);
 // POST:
 router.post(
   "/",
+  authenticate,
   validateMiddleware(createAddressSchema),
+  setOwner,
   checkExist({ model: "user", field: "userId" }),
   addressController.create,
 );

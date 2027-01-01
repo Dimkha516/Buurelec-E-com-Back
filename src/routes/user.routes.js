@@ -6,11 +6,14 @@ const {
   updateUserSchema,
 } = require("../validators/user.validator");
 const checkUnique = require("../utils/checkUnique");
-const { authenticate } = require("../middlewares/auth.middleware");
+const { authenticate, requireAdmin } = require("../middlewares/auth.middleware");
 const router = express.Router();
 
 // GET_MY_PROFILE (must be declared before /:id):
 router.get("/me", authenticate, userController.getMe);
+
+// Everything below is admin-only
+router.use(requireAdmin());
 
 // GET_ALL:
 router.get("/", userController.getAll);

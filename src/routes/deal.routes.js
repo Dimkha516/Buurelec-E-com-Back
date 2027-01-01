@@ -5,7 +5,11 @@ const {
   createDealSchema,
   updateDealSchema,
 } = require("../validators/deal.validator");
+const { requireAdmin } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Public reads, admin-only writes
+router.use(requireAdmin({ except: ["GET", "HEAD"] }));
 
 // GET_ALL:
 router.get("/", dealController.getAll);
