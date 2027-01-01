@@ -7,7 +7,11 @@ const {
 } = require("../validators/product.validator");
 const checkUnique = require("../utils/checkUnique");
 const checkExistMultiple = require("../utils/checkExistMultiple");
+const { requireAdmin } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Public reads, admin-only writes
+router.use(requireAdmin({ except: ["GET", "HEAD"] }));
 
 // GET_ALL:
 router.get("/", productController.getAll);

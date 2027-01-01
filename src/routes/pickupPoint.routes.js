@@ -6,7 +6,11 @@ const {
   updatePickupPointSchema,
 } = require("../validators/pickupPoint.validator");
 
+const { requireAdmin } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Public reads, admin-only writes
+router.use(requireAdmin({ except: ["GET", "HEAD"] }));
 
 // GET_ALL (public — users need this to choose a pickup point):
 router.get("/", pickupPointController.getAll);

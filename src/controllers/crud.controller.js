@@ -18,10 +18,10 @@ const modelIncludes = {
   category: {
     parent: true,
     children: true,
-    products: true,
+    products: publicProduct,
   },
   brand: {
-    products: true,
+    products: publicProduct,
   },
   product: {
     category: true,
@@ -71,6 +71,7 @@ const modelIncludes = {
     products: {
       include: {
         product: {
+          ...publicProduct,
           include: {
             images: true,
             brand: true,

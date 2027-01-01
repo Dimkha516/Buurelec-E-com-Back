@@ -2,7 +2,7 @@
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider   = "prisma-client-js"
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -272,33 +272,34 @@ model CartItem {
 // ============================================================
 
 model Order {
-  id                String         @id @default(uuid())
-  orderNumber       String         @unique @map("order_number") // ex: "BUR-20260325-001"
-  userId            String?        @map("user_id")
-  guestEmail        String?        @map("guest_email")
-  guestFirstName    String?        @map("guest_first_name")
-  guestLastName     String?        @map("guest_last_name")
-  guestPhone        String?        @map("guest_phone")
-  status            OrderStatus    @default(PENDING)
-  subtotal          Decimal        @db.Decimal(10, 2)
-  shippingCost      Decimal        @default(0) @map("shipping_cost") @db.Decimal(10, 2)
-  taxAmount         Decimal        @default(0) @map("tax_amount") @db.Decimal(10, 2)
-  totalAmount       Decimal        @map("total_amount") @db.Decimal(10, 2)
-  deliveryMethod    DeliveryMethod @default(HOME_DELIVERY) @map("delivery_method")
-  shippingAddressId String?        @map("shipping_address_id")
-  billingAddressId  String?        @map("billing_address_id")
-  pickupPointId     String?        @map("pickup_point_id")
-  paymentMethod     PaymentMethod? @map("payment_method")
-  paymentTiming     PaymentTiming  @default(PREPAID) @map("payment_timing")
-  paymentStatus     PaymentStatus  @default(PENDING) @map("payment_status")
-  notes             String?
-  deliveryDate      DateTime?      @map("delivery_date")
-  paidAt            DateTime?      @map("paid_at")
-  shippedAt         DateTime?      @map("shipped_at")
-  deliveredAt       DateTime?      @map("delivered_at")
-  cancelledAt       DateTime?      @map("cancelled_at")
-  createdAt         DateTime       @default(now()) @map("created_at")
-  updatedAt         DateTime       @updatedAt @map("updated_at")
+  id                  String               @id @default(uuid())
+  orderNumber         String               @unique @map("order_number") // ex: "BUR-20260325-001"
+  userId              String?              @map("user_id")
+  guestEmail          String?              @map("guest_email")
+  guestFirstName      String?              @map("guest_first_name")
+  guestLastName       String?              @map("guest_last_name")
+  guestPhone          String?              @map("guest_phone")
+  status              OrderStatus          @default(PENDING)
+  subtotal            Decimal              @db.Decimal(10, 2)
+  shippingCost        Decimal              @default(0) @map("shipping_cost") @db.Decimal(10, 2)
+  taxAmount           Decimal              @default(0) @map("tax_amount") @db.Decimal(10, 2)
+  totalAmount         Decimal              @map("total_amount") @db.Decimal(10, 2)
+  deliveryMethod      DeliveryMethod       @default(HOME_DELIVERY) @map("delivery_method")
+  deliveryPriceStatus DeliveryPriceStatus? @map("delivery_price_status") // null = aucun prix à négocier
+  shippingAddressId   String?              @map("shipping_address_id")
+  billingAddressId    String?              @map("billing_address_id")
+  pickupPointId       String?              @map("pickup_point_id")
+  paymentMethod       PaymentMethod?       @map("payment_method")
+  paymentTiming       PaymentTiming        @default(PREPAID) @map("payment_timing")
+  paymentStatus       PaymentStatus        @default(PENDING) @map("payment_status")
+  notes               String?
+  deliveryDate        DateTime?            @map("delivery_date")
+  paidAt              DateTime?            @map("paid_at")
+  shippedAt           DateTime?            @map("shipped_at")
+  deliveredAt         DateTime?            @map("delivered_at")
+  cancelledAt         DateTime?            @map("cancelled_at")
+  createdAt           DateTime             @default(now()) @map("created_at")
+  updatedAt           DateTime             @updatedAt @map("updated_at")
 
   user            User?        @relation(fields: [userId], references: [id], onDelete: Restrict)
   shippingAddress Address?     @relation("ShippingAddress", fields: [shippingAddressId], references: [id], onDelete: SetNull)
@@ -313,8 +314,16 @@ model Order {
 }
 
 enum DeliveryMethod {
-  HOME_DELIVERY
-  PICKUP_POINT
+  HOME_DELIVERY // livraison organisée par la plateforme (prix fixé par l'admin)
+  PICKUP_POINT // livraison organisée par le client, retrait au point relais
+}
+
+// Suivi du prix de livraison quand la plateforme organise la livraison
+enum DeliveryPriceStatus {
+  TO_DEFINE // en attente d'un prix de l'admin
+  PROPOSED // prix envoyé au client
+  CONFIRMED // prix accepté par le client
+  REFUSED // prix refusé par le client, en attente d'un nouveau prix
 }
 
 enum PaymentMethod {
@@ -322,6 +331,7 @@ enum PaymentMethod {
   ORANGE_MONEY
   BANK_CARD
   CASH
+  YAS
 }
 
 enum PaymentTiming {

@@ -1,7 +1,7 @@
 const formatAmount = (amount) =>
   Number(amount).toLocaleString("fr-FR") + " XOF";
 
-module.exports = ({ user, order }) => {
+module.exports = ({ user, order, byAdmin = false }) => {
   const itemsRows = order.items
     .map(
       (item) => `
@@ -21,7 +21,7 @@ module.exports = ({ user, order }) => {
   return `
     <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;color:#333;">
       <h2 style="color:#1a1a1a;">Bonjour ${user.firstName},</h2>
-      <p>Votre commande <strong>${order.orderNumber}</strong> a bien été annulée.</p>
+      <p>Votre commande <strong>${order.orderNumber}</strong> ${byAdmin ? "a été annulée par notre équipe" : "a bien été annulée"}.</p>
 
       <h3 style="margin-top:24px;">Récapitulatif de la commande annulée</h3>
       <table style="width:100%;border-collapse:collapse;margin-top:12px;">
@@ -39,7 +39,7 @@ module.exports = ({ user, order }) => {
 
       ${refundLine}
 
-      <p style="margin-top:24px;">Si cette annulation n'est pas de votre fait, contactez-nous immédiatement.</p>
+      <p style="margin-top:24px;">${byAdmin ? "Pour toute question, contactez-nous." : "Si cette annulation n'est pas de votre fait, contactez-nous immédiatement."}</p>
       <p>Cordialement,<br/>L'équipe BuurElec</p>
     </div>
   `;

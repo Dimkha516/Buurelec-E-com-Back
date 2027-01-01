@@ -6,7 +6,11 @@ const {
   updateOrderItemSchema,
 } = require("../validators/orderItem.validator");
 const checkExistMultiple = require("../utils/checkExistMultiple");
+const { requireAdmin } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Admin only
+router.use(requireAdmin());
 
 // GET_ALL:
 router.get("/", orderItemController.getAll);

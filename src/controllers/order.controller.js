@@ -3,22 +3,28 @@ const prisma = require("../utils/prisma");
 const asyncHandler = require("../utils/asyncHandler");
 const { success, error } = require("../utils/apiResponse");
 const { sendEmail } = require("../services/mailService");
-const { getSettings } = require("../services/settingsService");
 const { reverseGeocodeToAddress } = require("../services/geocodingService");
 const orderConfirmationTemplate = require("../templates/orderConfirmationTemplate");
 const orderCancellationTemplate = require("../templates/orderCancellationTemplate");
 const { publicProductWithImages } = require("../utils/publicViews");
+const { verifyDeliveryPriceToken } = require("../utils/deliveryPriceToken");
+const {
+  cancelOrderAndRestock,
+  answerDeliveryPrice,
+} = require("../services/orderService");
 
 const CANCELLABLE_STATUSES = ["PENDING", "CONFIRMED"];
 
 const base = crudController("order");
 
-const resolveShippingCost = async (deliveryMethod) => {
-  const settings = await getSettings();
-  if (deliveryMethod === "HOME_DELIVERY") return Number(settings.homeDeliveryCost);
-  if (deliveryMethod === "PICKUP_POINT") return Number(settings.pickupDeliveryCost);
-  return 0;
-};
+// The delivery price is never computed at checkout:
+// - HOME_DELIVERY: the platform delivers; an admin sets the price afterwards and
+//   agrees on it with the customer (see admin/order.controller.js).
+// - PICKUP_POINT: the customer organizes and pays their own courier.
+const initialDelivery = (deliveryMethod) => ({
+  shippingCost: 0,
+  deliveryPriceStatus: deliveryMethod === "HOME_DELIVERY" ? "TO_DEFINE" : null,
+});
 
 const orderInclude = {
   shippingAddress: true,
@@ -127,7 +133,7 @@ const checkout = asyncHandler(async (req, res) => {
     (sum, item) => sum + Number(item.product.price) * item.quantity,
     0,
   );
-  const shippingCost = await resolveShippingCost(deliveryMethod);
+  const { shippingCost, deliveryPriceStatus } = initialDelivery(deliveryMethod);
   const totalAmount = subtotal + shippingCost;
 
   // 5. Generate order number
@@ -170,6 +176,7 @@ const checkout = asyncHandler(async (req, res) => {
         taxAmount: 0,
         totalAmount,
         deliveryMethod,
+        deliveryPriceStatus,
         shippingAddressId: finalShippingAddressId,
         billingAddressId: finalShippingAddressId,
         pickupPointId: deliveryMethod === "PICKUP_POINT" ? pickupPointId : null,
@@ -284,7 +291,7 @@ const guestCheckout = asyncHandler(async (req, res) => {
       sum + Number(productMap[item.productId].price) * item.quantity,
     0,
   );
-  const shippingCost = await resolveShippingCost(deliveryMethod);
+  const { shippingCost, deliveryPriceStatus } = initialDelivery(deliveryMethod);
   const totalAmount = subtotal + shippingCost;
 
   // 5. Generate order number
@@ -325,6 +332,7 @@ const guestCheckout = asyncHandler(async (req, res) => {
         taxAmount: 0,
         totalAmount,
         deliveryMethod,
+        deliveryPriceStatus,
         shippingAddressId,
         billingAddressId: shippingAddressId,
         pickupPointId: deliveryMethod === "PICKUP_POINT" ? pickupPointId : null,
@@ -400,7 +408,6 @@ const cancelOrder = asyncHandler(async (req, res) => {
 
   const order = await prisma.order.findFirst({
     where: { id, userId },
-    include: { items: true },
   });
   if (!order) return error(res, 404, "Order not found");
 
@@ -415,26 +422,12 @@ const cancelOrder = asyncHandler(async (req, res) => {
     );
   }
 
-  const cancelled = await prisma.$transaction(async (tx) => {
-    // Restore stock for each item
-    await Promise.all(
-      order.items.map((item) =>
-        tx.product.update({
-          where: { id: item.productId },
-          data: { stock: { increment: item.quantity } },
-        }),
-      ),
-    );
-
-    return tx.order.update({
-      where: { id: order.id },
-      data: {
-        status: "CANCELLED",
-        cancelledAt: new Date(),
-        paymentStatus: order.paymentStatus === "PAID" ? "REFUNDED" : order.paymentStatus,
-      },
-      include: orderInclude,
-    });
+  if (!(await cancelOrderAndRestock(order.id, CANCELLABLE_STATUSES))) {
+    return error(res, 409, "Order can no longer be cancelled");
+  }
+  const cancelled = await prisma.order.findUnique({
+    where: { id: order.id },
+    include: orderInclude,
   });
 
   // Send cancellation email (fire-and-forget)
@@ -464,6 +457,64 @@ const getMyOrder = asyncHandler(async (req, res) => {
   return success(res, 200, "Order retrieved successfully", order);
 });
 
+const PRICE_CHANGED =
+  "Cette proposition de prix n'est plus valable. Actualisez la page pour voir l'état de votre commande.";
+const INVALID_LINK = "Ce lien est invalide ou a expiré";
+
+// Logged-in customer accepts/refuses the delivery price of their own order.
+const answerMyDeliveryPrice = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { decision, price } = req.body;
+
+  const order = await prisma.order.findFirst({
+    where: { id, userId: req.user.id },
+    select: { id: true },
+  });
+  if (!order) return error(res, 404, "Order not found");
+  if (!(await answerDeliveryPrice(id, price, decision))) {
+    return error(res, 409, PRICE_CHANGED);
+  }
+
+  const updated = await prisma.order.findUnique({ where: { id }, include: orderInclude });
+  return success(res, 200, "Delivery price answer saved", updated);
+});
+
+// What the email link reveals: amounts and items only, no personal details.
+const findOrderForPriceLink = async ({ orderId, price }) => {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: {
+      orderNumber: true,
+      status: true,
+      deliveryMethod: true,
+      deliveryPriceStatus: true,
+      subtotal: true,
+      shippingCost: true,
+      totalAmount: true,
+      items: { select: { id: true, productName: true, quantity: true, totalPrice: true } },
+    },
+  });
+  if (!order) return null;
+  return { ...order, isLatestPrice: Number(order.shippingCost) === price };
+};
+
+// Reading the link never answers: email scanners open links automatically.
+const getDeliveryPriceByLink = asyncHandler(async (req, res) => {
+  const link = verifyDeliveryPriceToken(req.params.token);
+  const order = link && (await findOrderForPriceLink(link));
+  if (!order) return error(res, 404, INVALID_LINK);
+  return success(res, 200, "Delivery price retrieved", order);
+});
+
+const answerDeliveryPriceByLink = asyncHandler(async (req, res) => {
+  const link = verifyDeliveryPriceToken(req.params.token);
+  if (!link) return error(res, 404, INVALID_LINK);
+  if (!(await answerDeliveryPrice(link.orderId, link.price, req.body.decision))) {
+    return error(res, 409, PRICE_CHANGED);
+  }
+  return success(res, 200, "Delivery price answer saved", await findOrderForPriceLink(link));
+});
+
 module.exports = {
   ...base,
   checkout,
@@ -472,4 +523,7 @@ module.exports = {
   getMyOrders,
   getMyOrder,
   cancelOrder,
+  answerMyDeliveryPrice,
+  getDeliveryPriceByLink,
+  answerDeliveryPriceByLink,
 };

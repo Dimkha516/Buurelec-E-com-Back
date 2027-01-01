@@ -6,7 +6,11 @@ const {
   updateNewsletterSubscriberSchema,
 } = require("../validators/newsletterSubscriber.validator");
 const checkUnique = require("../utils/checkUnique");
+const { requireAdmin, stripFields } = require("../middlewares/auth.middleware");
 const router = express.Router();
+
+// Anyone can subscribe; reading and managing subscribers is admin-only
+router.use(requireAdmin({ except: ["POST"] }));
 
 // GET_ALL:
 router.get("/", newsletterSubscriberController.getAll);
@@ -15,6 +19,7 @@ router.get("/", newsletterSubscriberController.getAll);
 router.post(
   "/",
   validateMiddleware(createNewsletterSubscriberSchema),
+  stripFields("userId"),
   checkUnique("newsletterSubscriber", ["email"]),
   newsletterSubscriberController.create,
 );
